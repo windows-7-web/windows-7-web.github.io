@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows 7 Aero Simulation</title>
+    <style>
+        /* System Font and Desktop Background */
+        body {
+            margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-image: url('https://files.enderman.ch/wallpapers/windows-7/img0.jpg'), radial-gradient(circle at 50% 100%, #1883d7 0%, #0a3d75 40%, #00132b 100%);
+            background-size: cover; background-position: center center; background-repeat: no-repeat; background-attachment: fixed; user-select: none;
+        }
+
+        /* Desktop Icons */
+        .desktop-icons { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 15px; z-index: 10; }
+        .icon { width: 74px; display: flex; flex-direction: column; align-items: center; color: white; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8); font-size: 12px; cursor: pointer; padding: 5px; border: 1px solid transparent; text-align: center; }
+        .icon:hover { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px; }
+        .svg-icon { width: 44px; height: 44px; margin-bottom: 5px; filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.6)); }
+
+        /* Aero Glass Effect */
+        .aero {
+            background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 0 10px rgba(255, 255, 255, 0.2); border-radius: 8px;
+        }
+
+        /* Right-Click Context Menu */
+        #context-menu {
+            position: absolute; display: none; background: #f2f2f2; border: 1px solid #999;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2); z-index: 100000; padding: 2px; font-size: 12px; min-width: 150px;
+        }
+        .menu-item { padding: 5px 20px; cursor: pointer; color: #000; }
+        .menu-item:hover { background: #e5f3fb; border: 1px solid #cce8ff; margin: -1px; }
+        .menu-separator { height: 1px; background: #ccc; margin: 3px 2px; }
+
+        /* Taskbar */
+        #taskbar { position: fixed; bottom: 0; width: 100%; height: 40px; background: rgba(20, 30, 50, 0.4); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border-top: 1px solid rgba(255, 255, 255, 0.3); display: flex; align-items: center; z-index: 10000; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+        
+        /* Start Button - PERFECTLY CENTERED OVERLAY */
+        #start-btn { 
+            position: absolute;
+            left: 8px; /* Slightly inset for realism */
+            bottom: -7px; /* (54px orb - 40px taskbar) / 2 = 7px overhang perfectly centered */
+            width: 54px; 
+            height: 54px; 
+            background-image: url('https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/i/893f2add-0cf3-43be-ac63-5296409ee911/df7clmj-2ff544c6-184a-4fb4-8d39-1fc25dca86ff.png');
+            background-size: 54px 162px; 
+            background-position: 0 0px; 
+            background-repeat: no-repeat;
+            border-radius: 50%; 
+            cursor: pointer; 
+            z-index: 10001; 
+            filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.4));
+        }
+        #start-btn:hover { background-position: 0 -54px; }
+        #start-btn:active { background-position: 0 -108px; }
+        
+        /* Taskbar Apps */
+        #taskbar-apps { display: flex; height: 100%; align-items: center; margin-left: 65px; gap: 5px; }
+        .taskbar-item { width: 50px; height: 32px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; display: none; justify-content: center; align-items: center; cursor: pointer; color: white; font-size: 16px; box-shadow: inset 0 0 5px rgba(255,255,255,0.1); transition: background 0.1s; }
+        .taskbar-item:hover { background: rgba(255,255,255,0.3); box-shadow: inset 0 0 10px rgba(255,255,255,0.4); }
+        .taskbar-item.active { background: rgba(255,255,255,0.4); border-color: rgba(255,255,255,0.6); box-shadow: inset 0 0 10px rgba(255,255,255,0.5); }
+        #clock { margin-left: auto; margin-right: 15px; color: #fff; font-size: 11px; text-align: right; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8); line-height: 1.1; }
+
+        /* Start Menu */
+        #start-menu { position: fixed; bottom: 40px; left: 0; width: 380px; height: 480px; display: none; flex-direction: row; border-radius: 5px 5px 0 0; box-shadow: 2px -2px 15px rgba(0,0,0,0.5), inset 0 0 10px rgba(255, 255, 255, 0.2); z-index: 9999; background: rgba(15, 25, 40, 0.55); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.4); border-bottom: none; }
+        .start-left { width: 60%; background: #ffffff; margin: 2px 0 2px 2px; border-radius: 3px 0 0 3px; display: flex; flex-direction: column; border: 1px solid #7a7a7a; position: relative; }
+        .program-list { flex-grow: 1; padding: 5px; overflow-y: auto; }
+        .program-item { padding: 8px 10px; font-size: 13px; color: #333; cursor: pointer; border-radius: 3px; border: 1px solid transparent; }
+        .program-item:hover { background: #e5f3fb; border: 1px solid #cce8ff; }
+        .search-box { padding: 10px; border-top: 1px solid #d9d9d9; background: #f0f0f0; border-radius: 0 0 0 3px; }
+        .search-box input { width: 100%; padding: 4px 8px; border: 1px solid #b3b3b3; border-radius: 12px; font-size: 12px; font-style: italic; box-sizing: border-box; outline: none; }
+        .start-right { width: 40%; padding: 10px; display: flex; flex-direction: column; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); font-size: 13px; }
+        .sys-link { padding: 6px 10px; cursor: pointer; border: 1px solid transparent; border-radius: 3px; margin-bottom: 2px; }
+        .sys-link:hover { background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: inset 0 0 5px rgba(255, 255, 255, 0.2); }
+        .sys-link.bold { font-weight: bold; margin-top: 15px; }
+
+        /* Draggable & Resizable Windows */
+        .window { position: absolute; display: none; flex-direction: column; z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.5); resize: both; overflow: hidden; min-width: 250px; min-height: 200px; }
+        .title-bar { height: 30px; display: flex; justify-content: space-between; align-items: center; padding: 0 10px; cursor: move; color: #000; text-shadow: 0 0 5px rgba(255, 255, 255, 0.8); font-weight: 600; font-size: 13px; }
+        .window-controls { display: flex; gap: 5px; }
+        .btn { width: 25px; height: 18px; border: 1px solid rgba(255,255,255,0.5); border-radius: 3px; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; font-size: 10px; cursor: pointer; color: #000; box-shadow: inset 0 1px 2px rgba(255,255,255,0.5); }
+        .btn.close:hover { background: #d04335; color: white; border-color: #8c1105; }
+        .window-content { flex-grow: 1; background: #fff; margin: 0 6px 6px 6px; border: 1px solid #7a7a7a; padding: 20px; font-size: 14px; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* App Specific Styles */
+        #myWindow { width: 500px; height: 350px; top: 15%; left: 15%; }
+        #notepadWindow { width: 450px; height: 400px; top: 20%; left: 25%; }
+        #notepad-text { flex-grow: 1; border: none; outline: none; resize: none; font-family: 'Consolas', 'Courier New', monospace; font-size: 14px; padding: 5px; width: 100%; height: 100%; box-sizing: border-box;}
+        #calcWindow { width: 260px; height: 360px; top: 25%; left: 35%; resize: none; }
+        .calc-content { padding: 10px; background: #e6eef8; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+        #calc-display { width: 100%; height: 50px; text-align: right; font-size: 24px; padding: 5px; box-sizing: border-box; border: 1px solid #8e9dae; margin-bottom: 10px; background: #fff; }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; flex-grow: 1; }
+        .calc-btn { background: linear-gradient(to bottom, #f4f7fc, #d5e1f1); border: 1px solid #8e9dae; border-radius: 3px; font-size: 16px; cursor: pointer; }
+        .calc-btn:hover { background: linear-gradient(to bottom, #eaf1f9, #b8d0e8); border-color: #3c7fb1; }
+        .calc-btn:active { background: #9dbce0; }
+        #paintWindow { width: 600px; height: 450px; top: 10%; left: 30%; }
+        .paint-toolbar { display: flex; gap: 10px; background: #f0f0f0; padding: 5px; border-bottom: 1px solid #ccc; align-items: center;}
+        .color-btn { width: 20px; height: 20px; border: 1px solid #000; cursor: pointer; }
+        .paint-canvas-container { flex-grow: 1; overflow: auto; background: #e8e8e8; display: flex; padding: 5px;}
+        #paintCanvas { background: white; border: 1px solid #999; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); cursor: crosshair;}
+        
+        /* Internet Explorer Styles */
+        #ieWindow { width: 700px; height: 500px; top: 5%; left: 20%; }
+        .ie-address-bar { display: flex; gap: 5px; padding: 5px; background: #e9eef4; border-bottom: 1px solid #b3c0d1; align-items: center;}
+        .ie-address-bar button { padding: 2px 10px; cursor: pointer; border: 1px solid #a3bde3; background: #f4f7fc; border-radius: 3px; }
+        .ie-address-bar button:hover { background: #eaf1f9; border-color: #3c7fb1; }
+        .ie-address-bar input { flex-grow: 1; padding: 3px 6px; border: 1px solid #a3bde3; }
+        #ie-frame { flex-grow: 1; border: none; width: 100%; background: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="context-menu">
+        <div class="menu-item">View</div>
+        <div class="menu-item">Sort by</div>
+        <div class="menu-item" onclick="location.reload()">Refresh</div>
+        <div class="menu-separator"></div>
+        <div class="menu-item">New</div>
+        <div class="menu-separator"></div>
+        <div class="menu-item" onclick="openApp('myWindow')">Personalize</div>
+    </div>
+
+    <div class="desktop-icons">
+        <div class="icon" ondblclick="openApp('myWindow')">
+            <svg viewBox="0 0 48 48" class="svg-icon" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="8" width="40" height="26" rx="2" fill="#d1e0f0" stroke="#4a5a71" stroke-width="2"/><rect x="6" y="10" width="36" height="22" fill="#3082c4"/><path d="M 20 34 L 28 34 L 30 42 L 18 42 Z" fill="#b0c4de" stroke="#4a5a71" stroke-width="2"/><rect x="14" y="42" width="20" height="3" fill="#4a5a71"/></svg>
+            <span>Computer</span>
+        </div>
+        <div class="icon" ondblclick="openApp('ieWindow')">
+            <span style="font-size: 36px; line-height: 44px; margin-bottom: 5px; filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.6));">🌐</span>
+            <span>Internet Explorer</span>
+        </div>
+    </div>
+
+    <div class="window aero" id="myWindow" onmousedown="bringToFront(this)">
+        <div class="title-bar">
+            <span>Computer</span>
+            <div class="window-controls"><div class="btn" onclick="minimizeApp('myWindow')">_</div><div class="btn">☐</div><div class="btn close" onclick="closeApp('myWindow')">X</div></div>
+        </div>
+        <div class="window-content" style="overflow-y: auto;">
+            <h2>Welcome to Windows 7</h2>
+            <p><strong>Alignment Fixed!</strong> The Start Orb is now perfectly vertically centered, hanging 7 pixels over the top and bottom of the taskbar.</p>
+        </div>
+    </div>
+
+    <div class="window aero" id="notepadWindow" onmousedown="bringToFront(this)">
+        <div class="title-bar">
+            <span>Untitled - Notepad</span>
+            <div class="window-controls"><div class="btn" onclick="minimizeApp('notepadWindow')">_</div><div class="btn">☐</div><div class="btn close" onclick="closeApp('notepadWindow')">X</div></div>
+        </div>
+        <div class="window-content" style="padding: 0;">
+            <div style="border-bottom: 1px solid #ccc; padding: 2px 5px; background: #f0f0f0; font-size: 12px;">File Edit Format View Help</div>
+            <textarea id="notepad-text" spellcheck="false"></textarea>
+        </div>
+    </div>
+
+    <div class="window aero" id="calcWindow" onmousedown="bringToFront(this)">
+        <div class="title-bar">
+            <span>Calculator</span>
+            <div class="window-controls"><div class="btn" onclick="minimizeApp('calcWindow')">_</div><div class="btn">☐</div><div class="btn close" onclick="closeApp('calcWindow')">X</div></div>
+        </div>
+        <div class="window-content" style="padding: 0;">
+            <div class="calc-content">
+                <input type="text" id="calc-display" disabled value="0">
+                <div class="calc-grid">
+                    <button class="calc-btn" onclick="calcInput('C')">C</button>
+                    <button class="calc-btn" onclick="calcInput('/')">/</button>
+                    <button class="calc-btn" onclick="calcInput('*')">*</button>
+                    <button class="calc-btn" onclick="calcInput('-')">-</button>
+                    <button class="calc-btn" onclick="calcInput('7')">7</button>
+                    <button class="calc-btn" onclick="calcInput('8')">8</button>
+                    <button class="calc-btn" onclick="calcInput('9')">9</button>
+                    <button class="calc-btn" onclick="calcInput('+')" style="grid-row: span 2;">+</button>
+                    <button class="calc-btn" onclick="calcInput('4')">4</button>
+                    <button class="calc-btn" onclick="calcInput('5')">5</button>
+                    <button class="calc-btn" onclick="calcInput('6')">6</button>
+                    <button class="calc-btn" onclick="calcInput('1')">1</button>
+                    <button class="calc-btn" onclick="calcInput('2')">2</button>
+                    <button class="calc-btn" onclick="calcInput('3')">3</button>
+                    <button class="calc-btn" onclick="calcInput('=')" style="grid-row: span 2;">=</button>
+                    <button class="calc-btn" onclick="calcInput('0')" style="grid-column: span 2;">0</button>
+                    <button class="calc-btn" onclick="calcInput('.')">.</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="window aero" id="paintWindow" onmousedown="bringToFront(this)">
+        <div class="title-bar">
+            <span>Untitled - Paint</span>
+            <div class="window-controls"><div class="btn" onclick="minimizeApp('paintWindow')">_</div><div class="btn">☐</div><div class="btn close" onclick="closeApp('paintWindow')">X</div></div>
+        </div>
+        <div class="window-content" style="padding: 0;">
+            <div class="paint-toolbar">
+                <span style="font-size: 12px; font-weight: bold;">Colors:</span>
+                <div class="color-btn" style="background: black;" onclick="setColor('black')"></div>
+                <div class="color-btn" style="background: red;" onclick="setColor('red')"></div>
+                <div class="color-btn" style="background: blue;" onclick="setColor('blue')"></div>
+                <div class="color-btn" style="background: green;" onclick="setColor('green')"></div>
+                <div class="color-btn" style="background: yellow;" onclick="setColor('yellow')"></div>
+                <button onclick="clearCanvas()" style="margin-left: auto; font-size: 12px; cursor: pointer;">Clear Canvas</button>
+            </div>
+            <div class="paint-canvas-container">
+                <canvas id="paintCanvas" width="800" height="600"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="window aero" id="ieWindow" onmousedown="bringToFront(this)">
+        <div class="title-bar">
+            <span>Internet Explorer</span>
+            <div class="window-controls"><div class="btn" onclick="minimizeApp('ieWindow')">_</div><div class="btn">☐</div><div class="btn close" onclick="closeApp('ieWindow')">X</div></div>
+        </div>
+        <div class="window-content" style="padding: 0; display: flex; flex-direction: column;">
+            <div class="ie-address-bar">
+                <button onclick="document.getElementById('ie-frame').src = document.getElementById('ie-frame').src">↻</button>
+                <input type="text" id="ie-url" value="https://en.wikipedia.org/wiki/Windows_7">
+                <button onclick="navigateIE()">Go</button>
+            </div>
+            <iframe id="ie-frame" src="https://en.wikipedia.org/wiki/Windows_7"></iframe>
+        </div>
+    </div>
+
+    <div id="start-menu">
+        <div class="start-left">
+            <div class="program-list">
+                <div class="program-item" onclick="openApp('ieWindow')">🌐 Internet Explorer</div>
+                <div class="program-item" onclick="openApp('myWindow')">🗔 Computer Window</div>
+                <div class="program-item" onclick="openApp('paintWindow')">🎨 Paint</div>
+                <div class="program-item" onclick="openApp('calcWindow')">🖩 Calculator</div>
+                <div class="program-item" onclick="openApp('notepadWindow')">📝 Notepad</div>
+            </div>
+            <div class="search-box"><input type="text" placeholder="Search programs and files"></div>
+        </div>
+        <div class="start-right">
+            <div class="sys-link bold" onclick="openApp('myWindow')">Computer</div>
+            <div class="sys-link">Documents</div>
+            <hr style="width: 80%; border: 0; border-top: 1px solid rgba(255,255,255,0.2); margin: 5px auto;">
+            <div class="sys-link">Control Panel</div>
+        </div>
+    </div>
+
+    <div id="taskbar">
+        <div id="start-btn" title="Start"></div>
+        
+        <div id="taskbar-apps">
+            <div class="taskbar-item" id="tb-myWindow" onclick="toggleApp('myWindow')" title="Computer">🗔</div>
+            <div class="taskbar-item" id="tb-ieWindow" onclick="toggleApp('ieWindow')" title="Internet Explorer">🌐</div>
+            <div class="taskbar-item" id="tb-paintWindow" onclick="toggleApp('paintWindow')" title="Paint">🎨</div>
+            <div class="taskbar-item" id="tb-calcWindow" onclick="toggleApp('calcWindow')" title="Calculator">🖩</div>
+            <div class="taskbar-item" id="tb-notepadWindow" onclick="toggleApp('notepadWindow')" title="Notepad">📝</div>
+        </div>
+
+        <div id="clock">12:00 PM<br>1/1/2010</div>
+    </div>
+
+    <script>
+        // Right-Click Context Menu Logic
+        const contextMenu = document.getElementById('context-menu');
+        document.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('.window') || e.target.closest('#taskbar') || e.target.closest('#start-menu')) return;
+            e.preventDefault();
+            contextMenu.style.display = 'block';
+            let x = e.pageX; let y = e.pageY;
+            if (x + 150 > window.innerWidth) x = window.innerWidth - 150;
+            if (y + 150 > window.innerHeight) y = window.innerHeight - 150;
+            contextMenu.style.left = x + 'px'; contextMenu.style.top = y + 'px';
+        });
+        document.addEventListener('click', () => { contextMenu.style.display = 'none'; });
+
+        // Start Menu Logic
+        const startMenu = document.getElementById('start-menu');
+        document.getElementById('start-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            startMenu.style.display = startMenu.style.display === 'flex' ? 'none' : 'flex';
+        });
+        document.addEventListener('click', (e) => {
+            if (startMenu.style.display === 'flex' && !startMenu.contains(e.target)) startMenu.style.display = 'none';
+        });
+
+        // Window & Taskbar Management
+        let highestZIndex = 100;
+
+        function openApp(appId) {
+            const win = document.getElementById(appId);
+            const tb = document.getElementById('tb-' + appId);
+            win.style.display = 'flex'; tb.style.display = 'flex';
+            bringToFront(win); startMenu.style.display = 'none';
+        }
+
+        function closeApp(appId) {
+            document.getElementById(appId).style.display = 'none';
+            document.getElementById('tb-' + appId).style.display = 'none';
+        }
+
+        function minimizeApp(appId) {
+            document.getElementById(appId).style.display = 'none';
+            document.getElementById('tb-' + appId).classList.remove('active');
+        }
+
+        function toggleApp(appId) {
+            const win = document.getElementById(appId);
+            const tb = document.getElementById('tb-' + appId);
+            if (win.style.display === 'none') { win.style.display = 'flex'; bringToFront(win); } 
+            else if (win.style.zIndex == highestZIndex) { minimizeApp(appId); } 
+            else { bringToFront(win); }
+        }
+
+        function bringToFront(winElement) {
+            highestZIndex++;
+            winElement.style.zIndex = highestZIndex;
+            document.querySelectorAll('.taskbar-item').forEach(el => el.classList.remove('active'));
+            const tb = document.getElementById('tb-' + winElement.id);
+            if(tb) tb.classList.add('active');
+        }
+
+        // Draggable Windows Logic
+        const windows = document.querySelectorAll('.window');
+        windows.forEach(win => {
+            const titleBar = win.querySelector('.title-bar');
+            let isDragging = false, startX, startY, initialX, initialY;
+            titleBar.addEventListener("mousedown", (e) => {
+                isDragging = true; bringToFront(win);
+                startX = e.clientX; startY = e.clientY;
+                initialX = win.offsetLeft; initialY = win.offsetTop;
+            });
+            document.addEventListener("mousemove", (e) => {
+                if (!isDragging) return;
+                win.style.left = (initialX + e.clientX - startX) + "px";
+                win.style.top = (initialY + e.clientY - startY) + "px";
+            });
+            document.addEventListener("mouseup", () => { isDragging = false; });
+        });
+
+        // Internet Explorer Logic
+        function navigateIE() {
+            let url = document.getElementById('ie-url').value;
+            if (!url.startsWith('http://') && !url.startsWith('https://')) { url = 'https://' + url; }
+            
+            if (url.includes('youtube.com/watch?v=')) {
+                let videoId = url.split('v=')[1];
+                let ampersandPosition = videoId.indexOf('&');
+                if(ampersandPosition != -1) { videoId = videoId.substring(0, ampersandPosition); }
+                url = 'https://www.youtube.com/embed/' + videoId;
+            }
+
+            document.getElementById('ie-frame').src = url;
+            document.getElementById('ie-url').value = url;
+        }
+        document.getElementById('ie-url').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') navigateIE();
+        });
+
+        // MS Paint Logic
+        const canvas = document.getElementById('paintCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        ctx.lineWidth = 3; ctx.lineCap = 'round';
+        function getMousePos(canvas, evt) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+        }
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true; const pos = getMousePos(canvas, e);
+            ctx.beginPath(); ctx.moveTo(pos.x, pos.y);
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing) return; const pos = getMousePos(canvas, e);
+            ctx.lineTo(pos.x, pos.y); ctx.stroke();
+        });
+        canvas.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('mouseout', () => isDrawing = false);
+        function setColor(color) { ctx.strokeStyle = color; }
+        function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+        // Calculator Logic
+        let calcVal = "0";
+        function calcInput(val) {
+            const display = document.getElementById('calc-display');
+            if (val === 'C') { calcVal = "0"; }
+            else if (val === '=') { try { calcVal = eval(calcVal).toString(); } catch { calcVal = "Error"; } }
+            else {
+                if (calcVal === "0" || calcVal === "Error") calcVal = val;
+                else calcVal += val;
+            }
+            display.value = calcVal;
+        }
+
+        // Clock Logic
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerHTML = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + "<br>" + now.toLocaleDateString();
+        }
+        setInterval(updateClock, 1000); updateClock();
+    </script>
+</body>
+</html>
